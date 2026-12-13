@@ -96,6 +96,7 @@ backend/*.sql
 
 # Deployment/runtime artifacts
 *.sql
+!backend/prisma/migrations/**/migration.sql
 *.sql.gz
 *.zip
 *.tar.gz
