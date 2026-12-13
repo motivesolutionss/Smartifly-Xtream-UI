@@ -99,9 +99,13 @@ export const LicenseController = {
   async detail(req: Request, res: Response) {
     try {
       const id = Number(req.params.id);
-      const license = await prisma.license.findUnique({
-        where: { id },
-        include: { deviceUser: true, user: true, server: true }
+      const license = await prisma.license.findFirst({
+        where: { id, deletedAt: null },
+        include: {
+          deviceUser: true,
+          user: { select: { id: true, name: true, email: true, role: true, isActive: true } },
+          server: true,
+        }
       });
       if (!license) return res.status(404).json({ success: false, message: 'License not found' });
       return res.json({ success: true, license });

@@ -14,7 +14,7 @@ export const AuthService = {
   /**
    * Login with email and password
    */
-  async login(email: string, pass: string) {
+  async login(email: string, pass: string, options?: { requiredRole?: 'ADMIN' | 'USER' }) {
     const user = await UserRepository.findByEmail(email);
     if (!user || !user.isActive) {
       throw new Error('Invalid credentials or account suspended');
@@ -23,6 +23,12 @@ export const AuthService = {
     const isMatch = await bcrypt.compare(pass, user.password);
     if (!isMatch) {
       throw new Error('Invalid credentials');
+    }
+
+    if (options?.requiredRole && user.role !== options.requiredRole) {
+      const roleErr = new Error(options.requiredRole === 'ADMIN' ? 'Admin access only' : 'Access denied') as Error & { statusCode?: number };
+      roleErr.statusCode = 403;
+      throw roleErr;
     }
 
     // Generate tokens

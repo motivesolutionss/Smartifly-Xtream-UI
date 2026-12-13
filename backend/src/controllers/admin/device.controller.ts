@@ -42,9 +42,12 @@ export const AdminDeviceController = {
   async getById(req: Request, res: Response) {
     try {
       const id = Number(req.params.id);
-      const device = await prisma.deviceUser.findUnique({
-        where: { id },
-        include: { licenses: true, user: true }
+      const device = await prisma.deviceUser.findFirst({
+        where: { id, deletedAt: null },
+        include: {
+          licenses: { where: { deletedAt: null }, orderBy: { updatedAt: 'desc' }, take: 20 },
+          user: { select: { id: true, name: true, email: true, role: true, isActive: true } },
+        }
       });
       if (!device) return res.status(404).json({ success: false, message: 'Device not found' });
       return res.json({ success: true, device });
@@ -59,9 +62,12 @@ export const AdminDeviceController = {
   async getByDeviceId(req: Request, res: Response) {
     try {
       const { deviceId } = req.params;
-      const device = await prisma.deviceUser.findUnique({
-        where: { deviceId },
-        include: { licenses: true, user: true }
+      const device = await prisma.deviceUser.findFirst({
+        where: { deviceId, deletedAt: null },
+        include: {
+          licenses: { where: { deletedAt: null }, orderBy: { updatedAt: 'desc' }, take: 20 },
+          user: { select: { id: true, name: true, email: true, role: true, isActive: true } },
+        }
       });
       if (!device) return res.status(404).json({ success: false, message: 'Device not found' });
       return res.json({ success: true, device });

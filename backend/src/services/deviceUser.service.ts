@@ -106,13 +106,15 @@ export const DeviceUserService = {
       };
     }
 
+    const orFilters = [
+      identifiers.deviceId ? { deviceId: identifiers.deviceId } : undefined,
+      identifiers.mac ? { mac: identifiers.mac } : undefined,
+    ].filter(Boolean) as Array<{ deviceId?: string; mac?: string }>;
+
     const device = await prisma.deviceUser.findFirst({
       where: {
         deletedAt: null,
-        OR: [
-          identifiers.deviceId ? { deviceId: identifiers.deviceId } : {},
-          identifiers.mac ? { mac: identifiers.mac } : {},
-        ],
+        OR: orFilters,
       },
       include: {
         licenses: {

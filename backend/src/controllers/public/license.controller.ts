@@ -25,7 +25,7 @@ export const PublicLicenseController = {
         include: { server: true }
       });
 
-      if (!license) return error(res, 404, 'License key not found');
+      if (!license || license.deletedAt) return error(res, 404, 'License key not found');
       if (license.status !== 'ACTIVE') return error(res, 403, 'License is not active');
       if (license.expiresAt && new Date(license.expiresAt) < new Date()) {
         return error(res, 403, 'License has expired');

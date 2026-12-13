@@ -52,7 +52,20 @@ export const UserRepository = {
         where,
         skip: (options.page - 1) * options.limit,
         take: options.limit,
-        orderBy: options.sortBy ? { [options.sortBy]: options.sortOrder || 'desc' } : { createdAt: 'desc' } as Prisma.UserOrderByWithRelationInput
+        orderBy: options.sortBy ? { [options.sortBy]: options.sortOrder || 'desc' } : { createdAt: 'desc' } as Prisma.UserOrderByWithRelationInput,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+          authProvider: true,
+          lastLoginAt: true,
+          lastLoginIp: true,
+          createdAt: true,
+          updatedAt: true,
+          deletedAt: true,
+        },
       }),
       prisma.user.count({ where })
     ]);

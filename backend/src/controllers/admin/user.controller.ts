@@ -26,7 +26,7 @@ export const UserController = {
 
       const { users, total } = await UserRepository.findMany(filters, { page: pageNum, limit: limitNum });
       return res.json({
-        items: UserRepository.sanitizeMany(users),
+        items: users,
         total,
         page: pageNum,
         limit: limitNum,
@@ -55,7 +55,10 @@ export const UserController = {
       const id = Number(req.params.id);
       const user = await prisma.user.findFirst({
         where: { id, deletedAt: null },
-        include: { licenses: true, devices: true }
+        include: {
+          licenses: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' }, take: 50 },
+          devices: { where: { deletedAt: null }, orderBy: { lastSeenAt: 'desc' }, take: 50 },
+        }
       });
       if (!user) return res.status(404).json({ error: 'User not found' });
       return res.json({ user: UserRepository.sanitize(user) });

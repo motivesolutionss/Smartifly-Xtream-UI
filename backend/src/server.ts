@@ -7,7 +7,7 @@ import { prisma } from "./config/prisma";
 import { setupSwagger } from "./config/swagger";
 import { initSocket } from "./socket";
 import { assertProviderHealthSchemaReady } from "./startup/providerHealthSchemaCheck";
-// import { processCSVTasks } from "./workers/csvWorker";
+import { startMaintenanceCleanup } from "./workers/cleanupWorker";
 
 
 const PORT = process.env.PORT || 4000;
@@ -36,9 +36,9 @@ async function bootstrap(): Promise<void> {
   const io = initSocket(server);
 
   // ---------------------------
-  // 🛠 Background CSV Task Worker (Disabled)
+  // 🧹 Periodic Expired Session/Token Cleanup
   // ---------------------------
-  // processCSVTasks(); // <-- NEW
+  const stopCleanup = startMaintenanceCleanup();
 
   // ---------------------------
   // 🚀 Start HTTP Server
@@ -61,6 +61,7 @@ async function bootstrap(): Promise<void> {
     if (isShuttingDown) return;
     isShuttingDown = true;
     console.log("🔻 Received shutdown signal, cleaning up...");
+    stopCleanup();
 
     const forceTimer = setTimeout(() => {
       console.error("⚠️ Graceful shutdown timed out, forcing exit.");

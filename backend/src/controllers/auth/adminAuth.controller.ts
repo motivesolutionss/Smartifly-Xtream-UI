@@ -24,13 +24,12 @@ export const AdminAuthController = {
       const { email, password } = req.body;
       if (!email || !password) return error(res, 400, 'Email and password required');
 
-      const result = await AuthService.login(email, password);
-      if (result.user.role !== 'ADMIN') return error(res, 403, 'Admin access only');
-      
+      const result = await AuthService.login(email, password, { requiredRole: 'ADMIN' });
       return success(res, result);
     } catch (err: unknown) {
+      const status = (err as { statusCode?: number })?.statusCode ?? 401;
       const message = err instanceof Error ? err.message : 'Login failed';
-      return error(res, 401, message);
+      return error(res, status, message);
     }
   },
 

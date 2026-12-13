@@ -107,6 +107,7 @@ model User {
   parentalConfig ParentalConfig?
 
   @@index([role, deletedAt, isActive])
+  @@index([role, deletedAt, createdAt])
   @@map("users")
 }
 
@@ -170,6 +171,7 @@ model XtreamServer {
 
   licenses License[]
 
+  @@index([isActive])
   @@map("xtream_servers")
 }
 
