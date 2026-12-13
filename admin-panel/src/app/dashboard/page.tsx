@@ -5,18 +5,14 @@ import AdminLayout from '@/components/layout/AdminLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, StatsCard, SkeletonStats, TrendChart, SimpleBarChart, AdvancedBarChart, DonutChart, Heatmap, Button, DateRangePicker } from '@/components/ui';
 import {
-    RecentTicketsWidget,
     ActiveAnnouncementsWidget,
     PopularPackagesWidget,
     SystemHealthWidget,
 } from '@/components/features';
 import {
-    useDashboardStats,
-    useTickets,
     useAnnouncements,
     usePackages,
     usePackageAnalytics,
-    useSocket,
     useDashboardAnalytics,
     useTicketAnalytics,
     useNotificationAnalytics,
@@ -44,12 +40,8 @@ import {
 import Link from 'next/link';
 import { DateRange } from 'react-day-picker';
 import { addDays, format } from 'date-fns';
-import { toPng } from 'html-to-image';
-import jsPDF from 'jspdf';
 
 export default function DashboardPage() {
-    useSocket(); // Enable real-time updates
-
     // Date range state
     const [date, setDate] = useState<DateRange | undefined>({
         from: addDays(new Date(), -7),
@@ -60,37 +52,34 @@ export default function DashboardPage() {
     const startDate = date?.from;
     const endDate = date?.to;
 
-    // Legacy stats hook (for basic counts)
-    const { data: stats, isLoading: statsLoading, error: statsError } = useDashboardStats();
-
-    // New analytics hooks with date range
-    const { data: dashboardAnalytics, isLoading: analyticsLoading } = useDashboardAnalytics(startDate, endDate);
+    // Primary analytics hooks with date range (Socket.IO is mounted once in AdminLayout)
+    const {
+        data: dashboardAnalytics,
+        isLoading: analyticsLoading,
+        error: analyticsError,
+    } = useDashboardAnalytics(startDate, endDate);
     const { data: ticketAnalytics, isLoading: ticketAnalyticsLoading } = useTicketAnalytics(startDate, endDate);
     const { data: notificationAnalytics, isLoading: notificationAnalyticsLoading } = useNotificationAnalytics(startDate, endDate);
     const { data: heatmapData, isLoading: heatmapLoading } = useAdminActivityHeatmap(startDate, endDate);
 
-    // Legacy data (for widgets)
-    const { data: tickets = [], isLoading: ticketsLoading } = useTickets();
+    // Widget data
     const { data: announcements = [], isLoading: announcementsLoading } = useAnnouncements();
     const { data: packages = [], isLoading: packagesLoading } = usePackages();
     const { data: packageAnalytics } = usePackageAnalytics();
 
-    const ticketList = useMemo(() => {
-        if (Array.isArray(tickets)) return tickets;
-        if (tickets && typeof tickets === 'object' && Array.isArray((tickets as any).data)) {
-            return (tickets as any).data;
-        }
-        return [];
-    }, [tickets]);
-
     const dashboardRef = useRef<HTMLDivElement>(null);
     const [isExporting, setIsExporting] = useState(false);
+    const healthCheckedAt = useMemo(() => new Date(), []);
 
     const handleExport = async () => {
         if (!dashboardRef.current) return;
 
         try {
             setIsExporting(true);
+            const [{ toPng }, { default: jsPDF }] = await Promise.all([
+                import('html-to-image'),
+                import('jspdf'),
+            ]);
             const dataUrl = await toPng(dashboardRef.current, {
                 quality: 0.95,
                 backgroundColor: '#0a0a0f',
@@ -112,20 +101,6 @@ export default function DashboardPage() {
         }
     };
 
-    // Filter recent open tickets
-    const recentTickets = useMemo(() => {
-        return ticketList
-            .filter((t: any) => t.status === 'OPEN' || t.status === 'IN_PROGRESS')
-            .slice(0, 5)
-            .map((t: any) => ({
-                id: t.id,
-                ticketNo: t.ticketNo,
-                subject: t.subject,
-                status: t.status,
-                createdAt: t.createdAt,
-            }));
-    }, [ticketList]);
-
     // Filter active announcements
     const activeAnnouncements = useMemo(() => {
         return announcements
@@ -139,9 +114,9 @@ export default function DashboardPage() {
             }));
     }, [announcements]);
 
-    // Get popular packages
+    // Get popular packages (avoid mutating cached array in-place)
     const popularPackages = useMemo(() => {
-        return packages
+        return [...packages]
             .sort((a, b) => (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0))
             .slice(0, 5)
             .map((p) => ({
@@ -205,7 +180,7 @@ export default function DashboardPage() {
         return [];
     }, [notificationAnalytics]);
 
-    const isLoading = statsLoading || ticketsLoading || announcementsLoading || packagesLoading;
+    const isLoading = analyticsLoading || announcementsLoading || packagesLoading;
 
     // Get date range label
     const dateRangeLabel = useMemo(() => {
@@ -238,9 +213,9 @@ export default function DashboardPage() {
                 />
 
                 {/* Stats Grid */}
-                {statsLoading ? (
+                {analyticsLoading ? (
                     <SkeletonStats />
-                ) : statsError ? (
+                ) : analyticsError ? (
                     <Card padding="md" className="text-center text-red-400">
                         Failed to load statistics. Please refresh the page.
                     </Card>
@@ -248,7 +223,7 @@ export default function DashboardPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
                         <StatsCard
                             title="Portals"
-                            value={dashboardAnalytics?.summary.portals ?? stats?.portals ?? 0}
+                            value={dashboardAnalytics?.summary.portals ?? 0}
                             icon={<Globe size={24} />}
                         />
                         <StatsCard
@@ -263,18 +238,18 @@ export default function DashboardPage() {
                         />
                         <StatsCard
                             title="Open Tickets"
-                            value={dashboardAnalytics?.summary.openTickets ?? stats?.openTickets ?? 0}
+                            value={dashboardAnalytics?.summary.openTickets ?? 0}
                             icon={<Ticket size={24} />}
                             trend={dashboardAnalytics?.comparison.tickets ?? undefined}
                         />
                         <StatsCard
                             title="Packages"
-                            value={dashboardAnalytics?.summary.packages ?? stats?.packages ?? 0}
+                            value={dashboardAnalytics?.summary.packages ?? 0}
                             icon={<Package size={24} />}
                         />
                         <StatsCard
                             title="Registered Devices"
-                            value={dashboardAnalytics?.summary.devices ?? stats?.devices ?? 0}
+                            value={dashboardAnalytics?.summary.devices ?? 0}
                             icon={<Bell size={24} />}
                             trend={dashboardAnalytics?.comparison.devices ?? undefined}
                         />
@@ -387,21 +362,13 @@ export default function DashboardPage() {
                         height={220}
                         isLoading={analyticsLoading || ticketAnalyticsLoading}
                     />
-                    {ticketAnalytics?.statusDistribution && (
-                        <DonutChart
-                            title="Tickets by Status"
-                            subtitle="Current status distribution"
-                            data={ticketAnalytics.statusDistribution}
-                            height={180}
-                            isLoading={ticketAnalyticsLoading}
-                        />
-                    )}
-                    {!ticketAnalytics?.statusDistribution && (
-                        <RecentTicketsWidget
-                            tickets={recentTickets}
-                            isLoading={ticketsLoading}
-                        />
-                    )}
+                    <DonutChart
+                        title="Tickets by Status"
+                        subtitle="Current status distribution"
+                        data={ticketAnalytics?.statusDistribution ?? []}
+                        height={180}
+                        isLoading={ticketAnalyticsLoading}
+                    />
                 </div>
 
                 {/* Notification Delivery Row */}
@@ -463,7 +430,7 @@ export default function DashboardPage() {
                         announcements={activeAnnouncements}
                         isLoading={announcementsLoading}
                     />
-                    <SystemHealthWidget isHealthy={true} lastChecked={new Date()} />
+                    <SystemHealthWidget isHealthy={true} lastChecked={healthCheckedAt} />
                 </div>
             </div>
         </AdminLayout>

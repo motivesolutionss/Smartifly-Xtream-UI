@@ -1,6 +1,9 @@
 node_modules
 dist
 .env
+.env.*
 npm-debug.log
 uploads
+backups
 backup_*.sql
+prisma/generated

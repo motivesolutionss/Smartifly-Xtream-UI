@@ -25,6 +25,7 @@ router.get("/config", async (req, res) => {
       .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
 
     if (!licenseKey) {
+      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       return res.json({
         success: true,
         config: {
@@ -93,6 +94,7 @@ router.get("/hero-banners", async (_req, res) => {
   const fallbackHeroBanners = (await listHeroBanners())
     .filter((b) => b.isActive !== false)
     .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   return res.json({ success: true, data: fallbackHeroBanners });
 });
 

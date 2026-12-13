@@ -3,6 +3,7 @@
 // Tommy's 100/100 Express Application
 // ============================================================
 
+import compression from 'compression';
 import cors from 'cors';
 import type { Application } from 'express';
 import express from 'express';
@@ -16,9 +17,11 @@ import { registerRoutes } from './routes';
 
 export function createApp(): Application {
   const app = express();
+  app.set('trust proxy', 1);
 
-  // SECURITY
+  // SECURITY & COMPRESSION
   app.use(helmet());
+  app.use(compression());
 
   // CORS
   const corsOrigins = process.env.CORS_ORIGINS
@@ -44,8 +47,8 @@ export function createApp(): Application {
   );
 
   // BODY PARSING
-  app.use(express.json({ limit: '10mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(express.json({ limit: '2mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
   // DEV LOGGING
   if (process.env.NODE_ENV === 'development') {
@@ -65,7 +68,7 @@ export function createApp(): Application {
   });
 
   // STATIC FILES (Dashboard, Assets)
-  app.use(express.static('public'));
+  app.use(express.static('public', { maxAge: '1d', etag: true }));
 
   // ✅ Single source of truth for all API routes
   registerRoutes(app);

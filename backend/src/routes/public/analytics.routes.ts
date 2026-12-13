@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { prisma } from '../../prisma';
+import { prisma } from '../../config/prisma';
 
 const router = Router();
 
@@ -71,6 +71,7 @@ router.get('/trending', async (req, res) => {
             take: 20
         });
         
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
         res.json({
             success: true,
             data: trending.map((t: { movieId: string }) => t.movieId)
@@ -86,28 +87,31 @@ router.post('/resume', async (req, res) => {
     if (!profileId || !Array.isArray(progressList)) return res.status(400).json({ success: false });
     
     try {
-        // Bulk upsert logic
-        for (const item of progressList) {
-            await prisma.resumeProgress.upsert({
-                where: {
-                    profileId_contentId: {
+        const cappedList = progressList.slice(0, 100);
+        const now = new Date();
+        await prisma.$transaction(
+            cappedList.map((item) =>
+                prisma.resumeProgress.upsert({
+                    where: {
+                        profileId_contentId: {
+                            profileId: String(profileId),
+                            contentId: String(item.contentId)
+                        }
+                    },
+                    update: {
+                        progressMs: item.progressMs,
+                        durationMs: item.durationMs,
+                        lastUpdated: now
+                    },
+                    create: {
                         profileId: String(profileId),
-                        contentId: String(item.contentId)
+                        contentId: String(item.contentId),
+                        progressMs: item.progressMs,
+                        durationMs: item.durationMs
                     }
-                },
-                update: {
-                    progressMs: item.progressMs,
-                    durationMs: item.durationMs,
-                    lastUpdated: new Date()
-                },
-                create: {
-                    profileId: String(profileId),
-                    contentId: String(item.contentId),
-                    progressMs: item.progressMs,
-                    durationMs: item.durationMs
-                }
-            });
-        }
+                })
+            )
+        );
         res.json({ success: true });
     } catch (error) {
         console.error('[ResumeSync] Error:', error);
@@ -265,11 +269,18 @@ router.get('/dashboard/stats', async (req, res) => {
             take: 10
         });
 
-        // Enrich with TMDB metadata if available
-        const enrichedStats = await Promise.all(topWatched.map(async (stat: { movieId: string; type: string; _count: { movieId: number } }) => {
-            const meta = await prisma.tmdbMetadata.findUnique({
-                where: { contentId: stat.movieId }
-            });
+        // Enrich with TMDB metadata in a single batch query
+        const movieIds = topWatched.map((stat: { movieId: string }) => stat.movieId);
+        const metas = movieIds.length
+            ? await prisma.tmdbMetadata.findMany({
+                  where: { contentId: { in: movieIds } },
+                  select: { contentId: true, title: true, posterPath: true }
+              })
+            : [];
+        const metaMap = new Map(metas.map((m) => [m.contentId, m]));
+
+        const enrichedStats = topWatched.map((stat: { movieId: string; type: string; _count: { movieId: number } }) => {
+            const meta = metaMap.get(stat.movieId);
             return {
                 movieId: stat.movieId,
                 type: stat.type,
@@ -277,7 +288,7 @@ router.get('/dashboard/stats', async (req, res) => {
                 title: meta?.title || "Unknown Content",
                 poster: meta?.posterPath
             };
-        }));
+        });
 
         res.json({ success: true, data: enrichedStats });
     } catch (error) {

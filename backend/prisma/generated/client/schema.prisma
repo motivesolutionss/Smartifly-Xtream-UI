@@ -106,7 +106,7 @@ model User {
   profiles       Profile[]
   parentalConfig ParentalConfig?
 
-  @@index([email])
+  @@index([role, deletedAt, isActive])
   @@map("users")
 }
 
@@ -148,6 +148,7 @@ model DeviceUser {
   @@index([userId])
   @@index([mac])
   @@index([softwareId])
+  @@index([deletedAt, lastSeenAt])
   @@map("device_users")
 }
 
@@ -209,6 +210,10 @@ model License {
 
   @@index([userId])
   @@index([deviceUserId])
+  @@index([serverId])
+  @@index([status, deletedAt])
+  @@index([deletedAt, createdAt])
+  @@index([deviceUserId, deletedAt, updatedAt])
   @@map("licenses")
 }
 
@@ -228,6 +233,8 @@ model AuditLog {
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@index([userId])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -240,6 +247,8 @@ model Session {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+  @@index([expiresAt])
   @@map("sessions")
 }
 
@@ -253,6 +262,8 @@ model DeviceToken {
   expiresAt    DateTime
   createdAt    DateTime @default(now())
 
+  @@index([isUsed, expiresAt])
+  @@index([expiresAt])
   @@map("device_tokens")
 }
 
@@ -264,6 +275,8 @@ model DeviceBlacklist {
   details   String?         @db.Text
   createdAt DateTime        @default(now())
 
+  @@index([deviceId, createdAt])
+  @@index([mac, createdAt])
   @@map("device_blacklist")
 }
 
@@ -286,6 +299,9 @@ model PlaybackActivity {
   @@index([portalIdentity])
   @@index([portalBaseUrl])
   @@index([portalIdentity, portalBaseUrl, status])
+  @@index([profileId, status])
+  @@index([status, type, timestamp])
+  @@index([timestamp])
   @@map("playback_activity")
 }
 
@@ -323,6 +339,7 @@ model ThemeConfig {
   isLive         Boolean  @default(true)
   updatedAt      DateTime @updatedAt
 
+  @@index([isLive, updatedAt])
   @@map("theme_configs")
 }
 
@@ -338,6 +355,7 @@ model Profile {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, lastUsed])
   @@map("profiles")
 }
 
@@ -357,7 +375,7 @@ model TmdbMetadata {
   cast         String?  @db.Text // JSON string of actors
   updatedAt    DateTime @updatedAt
 
-  @@index([contentId])
+  @@index([rating])
   @@map("tmdb_metadata")
 }
 
@@ -381,6 +399,7 @@ model ProviderHealthEvent {
 
   @@index([occurredAt], map: "idx_provider_health_event_occurred")
   @@index([portalIdentity], map: "idx_provider_health_event_portal")
+  @@index([portalIdentity, occurredAt], map: "idx_provider_health_event_portal_occurred")
   @@index([host], map: "idx_provider_health_event_host")
   @@map("provider_health_event")
 }

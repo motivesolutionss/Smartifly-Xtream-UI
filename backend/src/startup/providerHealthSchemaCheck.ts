@@ -30,7 +30,11 @@ const REQUIRED_INDEXES = [
   'idx_provider_health_event_host',
 ] as const;
 
-export async function assertProviderHealthSchemaReady(): Promise<void> {
+let cachedReady = false;
+
+export async function assertProviderHealthSchemaReady(forceRecheck = false): Promise<void> {
+  if (cachedReady && !forceRecheck) return;
+
   const tableRows = await prisma.$queryRawUnsafe<Array<{ TABLE_NAME: string }>>(
     `
       SELECT TABLE_NAME
@@ -66,4 +70,6 @@ export async function assertProviderHealthSchemaReady(): Promise<void> {
       `[Startup] provider_health_event missing indexes: ${missingIndexes.join(', ')}. Run latest Prisma migrations.`,
     );
   }
+
+  cachedReady = true;
 }

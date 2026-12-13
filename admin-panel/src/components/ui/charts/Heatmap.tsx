@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Card } from '../Card';
 import { Skeleton } from '../Skeleton';
 import { HeatmapCell } from './types';
@@ -27,6 +28,12 @@ export function Heatmap({
     subtitle,
     height = 280,
 }: HeatmapProps) {
+    const cellMap = useMemo(() => {
+        const map = new Map<string, HeatmapCell>();
+        data.forEach((d) => map.set(`${d.day}-${d.hour}`, d));
+        return map;
+    }, [data]);
+
     if (isLoading) {
         return (
             <Card>
@@ -87,9 +94,7 @@ export function Heatmap({
                             {/* Hour cells */}
                             <div className="flex flex-1 gap-0.5">
                                 {Array.from({ length: 24 }, (_, hourIndex) => {
-                                    const cell = data.find(
-                                        d => d.day === dayIndex && d.hour === hourIndex
-                                    );
+                                    const cell = cellMap.get(`${dayIndex}-${hourIndex}`);
                                     const intensity = cell?.intensity || 0;
                                     const count = cell?.count || 0;
 

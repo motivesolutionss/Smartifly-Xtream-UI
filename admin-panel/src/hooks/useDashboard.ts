@@ -162,7 +162,7 @@ export function useDashboardStats() {
                 devices: stats?.totalDevices ?? 0,
             };
         },
-        refetchInterval: 30 * 1000,
+        staleTime: 60 * 1000,
     });
 }
 

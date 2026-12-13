@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 
-import { prisma } from '../prisma';
+import { prisma } from '../config/prisma';
 
 export const HealthController = {
   check: async (_req: Request, res: Response) => {

@@ -12,11 +12,19 @@ interface AccessTokenPayload {
 }
 
 export function initSocket(httpServer: any) {
+  const corsOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean)
+    : ["http://localhost:5173", "http://localhost:3000"];
+
   const io = new Server(httpServer, {
     cors: {
-      origin: "*",
+      origin: corsOrigins,
       methods: ["GET", "POST"],
+      credentials: true,
     },
+    pingInterval: 25_000,
+    pingTimeout: 20_000,
+    maxHttpBufferSize: 1e5,
   });
 
   io.use((socket, next) => {

@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import 'react-quill-new/dist/quill.snow.css';
 import AdminLayout from '@/components/layout/AdminLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {

@@ -119,6 +119,7 @@ export const DeviceUserService = {
           where: { deletedAt: null },
           include: { server: true },
           orderBy: { updatedAt: 'desc' },
+          take: 1,
         },
       },
     });
@@ -127,8 +128,15 @@ export const DeviceUserService = {
       return { exists: false, valid: false, canRegister: true, state: 'NO_DEVICE', reason: 'Device not registered.' };
     }
 
-    // Update last seen
-    await prisma.deviceUser.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } });
+    // Throttle lastSeenAt writes to at most once per 60s to avoid write amplification on read/heartbeat polls
+    const LAST_SEEN_THROTTLE_MS = 60_000;
+    const nowMs = Date.now();
+    if (!device.lastSeenAt || nowMs - device.lastSeenAt.getTime() >= LAST_SEEN_THROTTLE_MS) {
+      await prisma.deviceUser.update({
+        where: { id: device.id },
+        data: { lastSeenAt: new Date(nowMs) },
+      });
+    }
 
     const latestLicense = device.licenses[0] || null;
     if (!latestLicense) {

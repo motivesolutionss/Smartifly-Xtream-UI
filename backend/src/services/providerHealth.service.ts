@@ -34,45 +34,86 @@ export async function ingestProviderHealthEvents(events: ProviderHealthEventInpu
   const now = Date.now();
   const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
 
+  type ValidEventRow = {
+    eventId: string;
+    deviceId: string;
+    profileId: string | null;
+    portalIdentity: string;
+    portalBaseUrl: string;
+    host: string;
+    eventType: ProviderHealthEventType;
+    context: ProviderHealthContextType;
+    contentType: string | null;
+    contentId: string | null;
+    metadataJson: string | null;
+    occurred: Date;
+    appVersion: string;
+    platform: string;
+  };
+
+  const validRows: ValidEventRow[] = [];
   for (const event of events) {
     const occurred = new Date(event.occurredAt);
-    if (Number.isNaN(occurred.getTime())) {
+    if (Number.isNaN(occurred.getTime()) || now - occurred.getTime() > maxAgeMs) {
       rejected += 1;
       continue;
     }
-    if (now - occurred.getTime() > maxAgeMs) {
-      rejected += 1;
-      continue;
+    validRows.push({
+      eventId: event.eventId,
+      deviceId: event.deviceId,
+      profileId: event.profileId ?? null,
+      portalIdentity: event.portalIdentity,
+      portalBaseUrl: event.portalBaseUrl,
+      host: event.host,
+      eventType: event.eventType,
+      context: event.context,
+      contentType: event.contentType ?? null,
+      contentId: event.contentId ?? null,
+      metadataJson: event.metadata ? JSON.stringify(event.metadata) : null,
+      occurred,
+      appVersion: event.appVersion,
+      platform: event.platform,
+    });
+  }
+
+  const CHUNK_SIZE = 50;
+  for (let i = 0; i < validRows.length; i += CHUNK_SIZE) {
+    const chunk = validRows.slice(i, i + CHUNK_SIZE);
+    const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+    const params: unknown[] = [];
+    for (const row of chunk) {
+      params.push(
+        row.eventId,
+        row.deviceId,
+        row.profileId,
+        row.portalIdentity,
+        row.portalBaseUrl,
+        row.host,
+        row.eventType,
+        row.context,
+        row.contentType,
+        row.contentId,
+        row.metadataJson,
+        row.occurred,
+        row.appVersion,
+        row.platform,
+      );
     }
 
-    const metadataJson = event.metadata ? JSON.stringify(event.metadata) : null;
     try {
       await prisma.$executeRawUnsafe(
         `
           INSERT INTO provider_health_event (
             event_id, device_id, profile_id, portal_identity, portal_base_url, host,
             event_type, context, content_type, content_id, metadata_json, occurred_at, app_version, platform
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES ${placeholders}
           ON DUPLICATE KEY UPDATE event_id = event_id
         `,
-        event.eventId,
-        event.deviceId,
-        event.profileId ?? null,
-        event.portalIdentity,
-        event.portalBaseUrl,
-        event.host,
-        event.eventType,
-        event.context,
-        event.contentType ?? null,
-        event.contentId ?? null,
-        metadataJson,
-        occurred,
-        event.appVersion,
-        event.platform,
+        ...params,
       );
-      accepted += 1;
+      accepted += chunk.length;
     } catch {
-      rejected += 1;
+      rejected += chunk.length;
     }
   }
 

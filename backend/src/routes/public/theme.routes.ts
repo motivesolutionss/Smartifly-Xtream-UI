@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { prisma } from '../../prisma';
+import { prisma } from '../../config/prisma';
 
 const router = Router();
 
@@ -11,6 +11,7 @@ router.get('/', async (req, res) => {
             orderBy: { updatedAt: 'desc' }
         });
         
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
         // Return default if no theme configured
         res.json({
             success: true,

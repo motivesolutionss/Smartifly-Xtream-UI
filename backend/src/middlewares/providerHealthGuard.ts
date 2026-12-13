@@ -3,6 +3,7 @@ import crypto from 'crypto';
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 120;
+const MAX_BUCKETS = 5_000;
 
 type Bucket = {
   count: number;
@@ -10,12 +11,25 @@ type Bucket = {
 };
 
 const buckets = new Map<string, Bucket>();
+let lastPruneAt = Date.now();
+
+function pruneBuckets(now: number): void {
+  if (now - lastPruneAt < WINDOW_MS && buckets.size < MAX_BUCKETS) return;
+  lastPruneAt = now;
+  for (const [key, bucket] of buckets) {
+    if (now - bucket.windowStart >= WINDOW_MS) {
+      buckets.delete(key);
+    }
+  }
+  // Hard cap fallback against memory exhaustion from spoofed/rotating IPs
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (!oldestKey) break;
+    buckets.delete(oldestKey);
+  }
+}
 
 function getClientIp(req: Request): string {
-  const xff = req.headers['x-forwarded-for'];
-  if (typeof xff === 'string' && xff.trim()) {
-    return xff.split(',')[0].trim();
-  }
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
@@ -50,6 +64,7 @@ function validateSignatureIfConfigured(req: Request): boolean {
 
 export function providerHealthGuard(req: Request, res: Response, next: NextFunction) {
   const now = Date.now();
+  pruneBuckets(now);
   const ip = getClientIp(req);
   const bucket = buckets.get(ip);
 

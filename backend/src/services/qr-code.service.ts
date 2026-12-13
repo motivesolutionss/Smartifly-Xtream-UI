@@ -34,6 +34,7 @@ export class QRCodeService {
    */
   static async generateActivationSession(
     payload: DeviceQRPayload,
+    options: { includeQrDataUrl?: boolean } = {},
   ): Promise<ActivationSessionResult> {
     const token = crypto.randomBytes(16).toString('hex');
     let settingsCode = generateSettingsCode();
@@ -59,12 +60,14 @@ export class QRCodeService {
     const webPortalUrl = process.env.FRONTEND_URL || 'https://xtreamui.duckdns.org';
     const webLink = `${webPortalUrl.replace(/\/+$/, '')}/activate?code=${settingsCode}`;
 
-    const qrCode = await QRCode.toDataURL(webLink, {
-      errorCorrectionLevel: 'M',
-      type: 'image/png',
-      width: 400,
-      margin: 2,
-    });
+    const qrCode = options.includeQrDataUrl
+      ? await QRCode.toDataURL(webLink, {
+          errorCorrectionLevel: 'M',
+          type: 'image/png',
+          width: 400,
+          margin: 2,
+        })
+      : '';
 
     return {
       qrCode,
@@ -77,8 +80,11 @@ export class QRCodeService {
   /**
    * Alias for generateActivationSession to satisfy route expectations
    */
-  static async generateSession(payload: DeviceQRPayload): Promise<ActivationSessionResult> {
-    return this.generateActivationSession(payload);
+  static async generateSession(
+    payload: DeviceQRPayload,
+    options: { includeQrDataUrl?: boolean } = {},
+  ): Promise<ActivationSessionResult> {
+    return this.generateActivationSession(payload, options);
   }
 
   /**

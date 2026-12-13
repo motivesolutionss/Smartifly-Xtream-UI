@@ -97,17 +97,6 @@ export async function retry<T>(
 }
 
 /**
- * Creates a timeout promise that rejects after specified milliseconds
- */
-function createTimeout(ms: number): Promise<never> {
-  return new Promise((_, reject) => {
-    setTimeout(() => {
-      reject(new Error(`Request timeout after ${ms}ms`));
-    }, ms);
-  });
-}
-
-/**
  * Retries a fetch request with exponential backoff and timeout support.
  * 
  * This function implements intelligent retry logic:
@@ -153,16 +142,10 @@ export async function fetchWithRetry(
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
     try {
-      // Race between fetch and timeout
-      const response = await Promise.race([
-        fetch(url, {
-          ...options,
-          signal: controller.signal,
-        }),
-        createTimeout(timeout),
-      ]) as Response;
-
-      clearTimeout(timeoutId);
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+      });
 
       // If response is not ok, create an error with status
       if (!response.ok) {
@@ -173,17 +156,17 @@ export async function fetchWithRetry(
 
       return response;
     } catch (error: any) {
-      clearTimeout(timeoutId);
-      
       // Handle abort (timeout)
-      if (error.name === 'AbortError' || error.message.includes('timeout')) {
+      if (error.name === 'AbortError' || error.message?.includes('timeout')) {
         const timeoutError: any = new Error(`Request timed out after ${timeout}ms. Please try again.`);
         timeoutError.status = 408;
         timeoutError.isTimeout = true;
         throw timeoutError;
       }
-      
+
       throw error;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }, retryOptions);
 }

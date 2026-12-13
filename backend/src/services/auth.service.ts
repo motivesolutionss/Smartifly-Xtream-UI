@@ -3,7 +3,7 @@
 // SMARTIFLY XTREAM UI — ENTERPRISE AUTH SERVICE
 // ============================================================
 
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 import { env } from '../config/env';

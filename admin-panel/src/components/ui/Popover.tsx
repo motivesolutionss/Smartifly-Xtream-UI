@@ -88,14 +88,22 @@ export function Popover({
     };
 
     useLayoutEffect(() => {
-        if (open) {
-            updatePosition();
-            window.addEventListener('resize', updatePosition);
-            window.addEventListener('scroll', updatePosition);
-        }
+        if (!open) return;
+        let rafId: number | null = null;
+        const scheduleUpdate = () => {
+            if (rafId !== null) return;
+            rafId = window.requestAnimationFrame(() => {
+                rafId = null;
+                updatePosition();
+            });
+        };
+        scheduleUpdate();
+        window.addEventListener('resize', scheduleUpdate, { passive: true });
+        window.addEventListener('scroll', scheduleUpdate, { passive: true });
         return () => {
-            window.removeEventListener('resize', updatePosition);
-            window.removeEventListener('scroll', updatePosition);
+            window.removeEventListener('resize', scheduleUpdate);
+            window.removeEventListener('scroll', scheduleUpdate);
+            if (rafId !== null) window.cancelAnimationFrame(rafId);
         };
     }, [open, align]);
 

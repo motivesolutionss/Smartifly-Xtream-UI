@@ -9,7 +9,10 @@ export const userKeys = {
     stats: () => [...userKeys.all, 'stats'] as const,
 };
 
-export function useUsers(params?: { page?: number; limit?: number; search?: string; status?: 'active' | 'suspended' | '' }) {
+export function useUsers(
+    params?: { page?: number; limit?: number; search?: string; status?: 'active' | 'suspended' | '' },
+    options?: { enabled?: boolean }
+) {
     return useQuery({
         queryKey: userKeys.list(params),
         queryFn: async () => {
@@ -17,6 +20,7 @@ export function useUsers(params?: { page?: number; limit?: number; search?: stri
             return response.data as UserListResponse;
         },
         placeholderData: (prev) => prev,
+        enabled: options?.enabled ?? true,
     });
 }
 

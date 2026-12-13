@@ -63,7 +63,6 @@ export default function LoginPage() {
             </div>
 
             <Toaster position="top-center" />
-            <Toaster position="top-center" />
             <div className="w-full max-w-[500px] relative z-10 animate-fadeIn">
                 {/* Logo */}
                 <div className="text-center mb-10">

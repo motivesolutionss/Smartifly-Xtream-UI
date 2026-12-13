@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useScroll } from "framer-motion";
 import {
   Menu, X, Ticket, Package, Phone, Search,
   Sparkles, ChevronDown, Home
@@ -27,25 +27,12 @@ export function Navbar() {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const { scrollYProgress } = useScroll();
 
   useEffect(() => {
-    let ticking = false;
-
     const handleScroll = () => {
-      if (ticking) return;
-      ticking = true;
-
-      window.requestAnimationFrame(() => {
-        const scrolled = window.scrollY > 20;
-        setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
-
-        // Calculate scroll progress for progress bar
-        const windowHeight = document.documentElement.scrollHeight - window.innerHeight;
-        const progress = windowHeight > 0 ? (window.scrollY / windowHeight) * 100 : 0;
-        setScrollProgress((prev) => (prev === progress ? prev : progress));
-        ticking = false;
-      });
+      const scrolled = window.scrollY > 20;
+      setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -63,8 +50,7 @@ export function Navbar() {
       {/* Scroll Progress Bar */}
       <motion.div
         className="fixed top-0 left-0 right-0 h-1 bg-gradient-button-primary z-[60] origin-left"
-        style={{ scaleX: scrollProgress / 100 }}
-        initial={{ scaleX: 0 }}
+        style={{ scaleX: scrollYProgress }}
       />
 
       <nav

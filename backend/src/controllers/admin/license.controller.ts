@@ -33,8 +33,10 @@ export const LicenseController = {
       const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 20)));
       const skip = (page - 1) * limit;
 
+      const where = { deletedAt: null };
       const [items, total] = await Promise.all([
         prisma.license.findMany({
+          where,
           skip,
           take: limit,
           orderBy: { id: 'desc' },
@@ -44,7 +46,7 @@ export const LicenseController = {
             server: { select: { name: true } }
           }
         }),
-        prisma.license.count()
+        prisma.license.count({ where })
       ]);
 
       return res.json({ success: true, items, total, page, limit, pages: Math.ceil(total / limit) });
@@ -202,6 +204,7 @@ export const LicenseController = {
     try {
       const stats = await prisma.license.groupBy({
         by: ['status'],
+        where: { deletedAt: null },
         _count: { status: true }
       });
       return res.json({ success: true, stats });

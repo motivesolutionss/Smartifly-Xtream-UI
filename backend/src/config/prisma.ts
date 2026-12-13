@@ -5,11 +5,21 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
+function buildDatasourceUrl(): string | undefined {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) return undefined;
+  if (raw.includes('connection_limit=')) return raw;
+  const separator = raw.includes('?') ? '&' : '?';
+  const limit = process.env.PRISMA_CONNECTION_LIMIT || '10';
+  const timeout = process.env.PRISMA_POOL_TIMEOUT || '10';
+  return `${raw}${separator}connection_limit=${limit}&pool_timeout=${timeout}`;
+}
+
 function createPrismaClient() {
+  const url = buildDatasourceUrl();
   return new PrismaClient({
-    // Optional: enable in development
-    // log: ["query", "error", "warn"],
-    errorFormat: "pretty",
+    ...(url ? { datasources: { db: { url } } } : {}),
+    errorFormat: process.env.NODE_ENV === "production" ? "minimal" : "pretty",
   });
 }
 

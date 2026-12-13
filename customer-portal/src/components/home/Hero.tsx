@@ -66,18 +66,22 @@ export function Hero() {
                 }}
             >
                 <div className="absolute inset-0 bg-background/40 z-[1]" /> {/* Subtle tint */}
-                <video
-                    ref={videoRef}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="auto"
-                    className="w-full h-full object-cover opacity-60"
-                >
-                    <source src="/vid.webm" type="video/webm" />
-                    <source src="/vid.mp4" type="video/mp4" />
-                </video>
+                {reduceMotion ? (
+                    <div className="w-full h-full bg-[radial-gradient(circle_at_30%_20%,rgba(124,58,237,0.22),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(6,182,212,0.16),transparent_45%)] opacity-80" />
+                ) : (
+                    <video
+                        ref={videoRef}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover opacity-60"
+                    >
+                        <source src="/vid.webm" type="video/webm" />
+                        <source src="/vid.mp4" type="video/mp4" />
+                    </video>
+                )}
             </motion.div>
 
             {/* LAYER 2: HIGH-END OVERLAYS (Grids & Gradients) */}

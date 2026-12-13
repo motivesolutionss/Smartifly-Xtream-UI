@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import AdminLayout from '@/components/layout/AdminLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
@@ -76,6 +77,7 @@ export default function TicketsPage() {
 
     // State for params
     const [searchQuery, setSearchQuery] = useState('');
+    const debouncedSearchQuery = useDebouncedValue(searchQuery, 300);
     const [statusFilter, setStatusFilter] = useState('');
     const [priorityFilter, setPriorityFilter] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
@@ -89,7 +91,7 @@ export default function TicketsPage() {
         {
             status: statusFilter as any,
             priority: priorityFilter as any,
-            search: searchQuery,
+            search: debouncedSearchQuery,
             sortBy: sortConfig?.key,
             sortDir: sortConfig?.direction,
         }
@@ -104,11 +106,11 @@ export default function TicketsPage() {
     const replyMutation = useReplyTicket();
     const uploadAttachmentsMutation = useUploadAttachments();
     const { data: templates } = useTicketTemplates();
-    const { data: usersData } = useUsers({ page: 1, limit: 200 });
-    const { data: packagesData } = usePackages();
-
     // Local state
     const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+    const lastPrefilledTicketIdRef = useRef<string | null>(null);
+    const { data: usersData } = useUsers({ page: 1, limit: 200 }, { enabled: Boolean(selectedTicket) });
+    const { data: packagesData } = usePackages();
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; type: 'single' | 'bulk'; ticketId?: string }>({
         isOpen: false,
@@ -280,8 +282,8 @@ export default function TicketsPage() {
     };
 
     const prefillApprovalPayload = (ticket: Ticket) => {
-        const users = (usersData as any)?.users ?? [];
-        const matchingUser = users.find((u: any) => String(u.email ?? '').toLowerCase() === String(ticket.email ?? '').toLowerCase());
+        const users = usersData?.items ?? [];
+        const matchingUser = users.find((u) => String(u.email ?? '').toLowerCase() === String(ticket.email ?? '').toLowerCase());
         const defaultPkg = Array.isArray(packagesData) && packagesData.length > 0 ? packagesData[0] : null;
         setApprovalPayload({
             userId: matchingUser?.id ? String(matchingUser.id) : '',
@@ -294,7 +296,12 @@ export default function TicketsPage() {
     };
 
     useEffect(() => {
-        if (selectedTicket) {
+        if (!selectedTicket) {
+            lastPrefilledTicketIdRef.current = null;
+            return;
+        }
+        if (lastPrefilledTicketIdRef.current !== selectedTicket.id) {
+            lastPrefilledTicketIdRef.current = selectedTicket.id;
             prefillApprovalPayload(selectedTicket);
         }
     }, [selectedTicket, usersData, packagesData]);

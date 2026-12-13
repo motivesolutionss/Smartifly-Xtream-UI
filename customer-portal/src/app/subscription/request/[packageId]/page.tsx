@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, Mail, CheckCircle, ArrowLeft, User, Phone, Package, Shield, Send } from "lucide-react";
@@ -8,12 +8,12 @@ import { z } from "zod";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { createSubscriptionRequest, fetchPackages } from "@/lib/api";
+import { createSubscriptionRequest } from "@/lib/api";
+import { usePackages } from "@/hooks/usePackages";
 import { logger } from "@/lib/logger";
 import { sanitizeFormData } from "@/lib/sanitize";
 import { useForm } from "@/hooks/useForm";
 import { FormField } from "@/components/forms/FormField";
-import type { Package as PackageType } from "@/types";
 
 const subscriptionSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required").max(100, "Full name is too long"),
@@ -37,8 +37,11 @@ export default function SubscriptionRequestPage() {
   // Type-safe packageId extraction
   const packageId = typeof params?.packageId === 'string' ? params.packageId : null;
 
-  const [pkg, setPkg] = useState<PackageType | null>(null);
-  const [isLoadingPackage, setIsLoadingPackage] = useState(true);
+  const { data: packages, isLoading: isLoadingPackage, isError: isPackagesError } = usePackages();
+  const pkg = useMemo(
+    () => (packageId ? packages?.find((p) => p.id === packageId) ?? null : null),
+    [packages, packageId]
+  );
   const [isSuccess, setIsSuccess] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
 
@@ -77,40 +80,28 @@ export default function SubscriptionRequestPage() {
   });
 
   useEffect(() => {
-    async function loadPackage() {
-      if (!packageId) {
-        router.push("/packages");
-        return;
-      }
-
-      try {
-        const packages = await fetchPackages();
-        const foundPackage = packages.find((p) => p.id === packageId);
-        if (foundPackage) {
-          setPkg(foundPackage);
-        } else {
-          toast({
-            title: "Package Not Found",
-            description: "The selected package could not be found.",
-            variant: "destructive",
-          });
-          router.push("/packages");
-        }
-      } catch (error) {
-        logger.error("Error loading package:", error);
-        toast({
-          title: "Error",
-          description: "Failed to load package details. Please try again.",
-          variant: "destructive",
-        });
-        router.push("/packages");
-      } finally {
-        setIsLoadingPackage(false);
-      }
+    if (!packageId) {
+      router.push("/packages");
+      return;
     }
-
-    loadPackage();
-  }, [packageId, router, toast]);
+    if (isPackagesError) {
+      toast({
+        title: "Error",
+        description: "Failed to load package details. Please try again.",
+        variant: "destructive",
+      });
+      router.push("/packages");
+      return;
+    }
+    if (!isLoadingPackage && packages && !pkg) {
+      toast({
+        title: "Package Not Found",
+        description: "The selected package could not be found.",
+        variant: "destructive",
+      });
+      router.push("/packages");
+    }
+  }, [packageId, isLoadingPackage, isPackagesError, packages, pkg, router, toast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

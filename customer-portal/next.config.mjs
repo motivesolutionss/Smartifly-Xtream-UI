@@ -80,16 +80,27 @@ const securityHeaders = [
     { key: 'Content-Security-Policy', value: contentSecurityPolicy },
 ];
 
+const staticAssetHeaders = [
+    { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+];
+
 const nextConfig = {
     output: "standalone",
     images: {
         unoptimized: true,
+    },
+    experimental: {
+        optimizePackageImports: ['lucide-react', 'framer-motion'],
     },
     async headers() {
         return [
             {
                 source: '/(.*)',
                 headers: securityHeaders,
+            },
+            {
+                source: '/:path*\\.(webp|png|svg|webm|mp4|woff2)',
+                headers: staticAssetHeaders,
             },
         ];
     },

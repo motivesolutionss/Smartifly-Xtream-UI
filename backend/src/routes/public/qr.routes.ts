@@ -24,12 +24,15 @@ router.post('/generate', async (req: Request, res: Response) => {
 
     if (!deviceId) return error(res, 400, 'Device ID is required');
 
-    const result = await QRCodeService.generateSession({
-      deviceId,
-      mac: mac || '',
-      brand,
-      model
-    });
+    const result = await QRCodeService.generateSession(
+      {
+        deviceId,
+        mac: mac || '',
+        brand,
+        model,
+      },
+      { includeQrDataUrl: false },
+    );
 
     // ✅ FIX: Use a clean URL for the QR code instead of a Data URI
     // This is much more compatible with Android TV image loaders

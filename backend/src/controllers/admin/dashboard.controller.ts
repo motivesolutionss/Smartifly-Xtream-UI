@@ -64,10 +64,9 @@ export const AdminDashboardController = {
         totalDevices,
         onlineDevices,
         totalServers,
-        totalPackages,
-        totalTickets,
-        resolvedTickets,
-        notificationsSent,
+        packages,
+        tickets,
+        opsState,
       ] = await Promise.all([
         prisma.license.count({ where: { status: 'ACTIVE', deletedAt: null } }),
         prisma.license.count({ where: { status: 'EXPIRED', deletedAt: null } }),
@@ -76,19 +75,30 @@ export const AdminDashboardController = {
         prisma.deviceUser.count({ where: { deletedAt: null } }),
         prisma.deviceUser.count({ where: { lastSeenAt: { gte: weekAgo }, deletedAt: null } }),
         prisma.xtreamServer.count({ where: { isActive: true } }),
-        listPackages().then((items) => items.length),
-        listTickets().then((items) => items.length),
-        listTickets().then((items) => items.filter((t) => t.status === 'RESOLVED' || t.status === 'CLOSED').length),
-        getOpsState().then((s) => s.notificationHistory.length),
+        listPackages(),
+        listTickets(),
+        getOpsState(),
       ]);
+
+      const totalPackages = packages.length;
+      const totalTickets = tickets.length;
+      const resolvedTickets = tickets.filter(
+        (t) => t.status === 'RESOLVED' || t.status === 'CLOSED',
+      ).length;
+      const notificationsSent = opsState.notificationHistory.length;
 
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      const recentLicenses = await prisma.license.findMany({
-        where: { createdAt: { gte: thirtyDaysAgo }, deletedAt: null },
-        select: { createdAt: true },
-      });
+      const growthRows = await prisma.$queryRawUnsafe<Array<{ dayKey: Date | string; cnt: bigint | number }>>(
+        `
+          SELECT DATE(createdAt) AS dayKey, COUNT(*) AS cnt
+          FROM licenses
+          WHERE deletedAt IS NULL AND createdAt >= ?
+          GROUP BY DATE(createdAt)
+        `,
+        thirtyDaysAgo,
+      );
 
       const licenseGrowthMap = new Map<string, number>();
       for (let i = 29; i >= 0; i -= 1) {
@@ -97,9 +107,9 @@ export const AdminDashboardController = {
         licenseGrowthMap.set(d.toISOString().split('T')[0], 0);
       }
 
-      recentLicenses.forEach((license) => {
-        const date = license.createdAt.toISOString().split('T')[0];
-        licenseGrowthMap.set(date, (licenseGrowthMap.get(date) ?? 0) + 1);
+      growthRows.forEach((row) => {
+        const date = row.dayKey instanceof Date ? row.dayKey.toISOString().split('T')[0] : String(row.dayKey);
+        licenseGrowthMap.set(date, Number(row.cnt ?? 0));
       });
 
       const licenseGrowth = Array.from(licenseGrowthMap.entries())
@@ -256,19 +266,19 @@ export const AdminDashboardController = {
   async adminActivity(req: Request, res: Response) {
     try {
       const { start, end } = parseDateRange(req);
-      const where =
-        start || end
-          ? {
-              createdAt: {
-                ...(start ? { gte: start } : {}),
-                ...(end ? { lte: end } : {}),
-              },
-            }
-          : {};
+      const effectiveStart = start ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const where = {
+        createdAt: {
+          gte: effectiveStart,
+          ...(end ? { lte: end } : {}),
+        },
+      };
 
       const logs = await prisma.auditLog.findMany({
         where,
         select: { action: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 10_000,
       });
 
       const buckets = new Map<string, number>();

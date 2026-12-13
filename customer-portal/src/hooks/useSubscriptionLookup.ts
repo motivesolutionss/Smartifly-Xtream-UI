@@ -15,14 +15,7 @@ export function useSubscriptionLookup(email: string | null) {
     enabled: !!email && email.length > 0,
     staleTime: 2 * 60 * 1000, // 2 minutes
     gcTime: 5 * 60 * 1000, // 5 minutes
-    retry: (failureCount, error: any) => {
-      // Don't retry on 404 or 429 errors
-      if (error?.status === 404 || error?.status === 429) {
-        return false;
-      }
-      return failureCount < 2;
-    },
-    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+    retry: false, // Retries handled by fetchWithRetry inside lookupSubscription
   });
 }
 

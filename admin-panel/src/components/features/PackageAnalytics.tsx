@@ -17,8 +17,8 @@ export function PackageAnalytics({ analytics }: PackageAnalyticsProps) {
         ? analytics.reduce((sum, a) => sum + a.conversionRate, 0) / analytics.length
         : 0;
 
-    // Prepare chart data
-    const revenueData = analytics
+    // Prepare chart data (avoid mutating props array in-place)
+    const revenueData = [...analytics]
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 5)
         .map(a => ({
@@ -26,7 +26,7 @@ export function PackageAnalytics({ analytics }: PackageAnalyticsProps) {
             value: a.revenue,
         }));
 
-    const popularityData = analytics
+    const popularityData = [...analytics]
         .sort((a, b) => b.views - a.views)
         .slice(0, 7)
         .map(a => ({

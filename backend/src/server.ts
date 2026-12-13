@@ -3,6 +3,7 @@ import "dotenv/config";
 import http from "http";
 
 import { createApp } from "./app";
+import { prisma } from "./config/prisma";
 import { setupSwagger } from "./config/swagger";
 import { initSocket } from "./socket";
 import { assertProviderHealthSchemaReady } from "./startup/providerHealthSchemaCheck";
@@ -17,9 +18,11 @@ async function bootstrap(): Promise<void> {
   const app = createApp();
 
   // ---------------------------
-  // 🌐 Swagger / OpenAPI Setup
+  // 🌐 Swagger / OpenAPI Setup (disabled in production unless explicitly enabled)
   // ---------------------------
-  setupSwagger(app); // <-- NEW
+  if (process.env.NODE_ENV !== "production" || process.env.ENABLE_SWAGGER === "true") {
+    setupSwagger(app);
+  }
 
   // ---------------------------
   // HTTP + Socket.io Integration
@@ -43,25 +46,40 @@ async function bootstrap(): Promise<void> {
   server.listen(PORT, () => {
     console.log(`===========================================`);
     console.log(`✅ Godfather backend running on: http://localhost:${PORT}`);
-    console.log(`📘 Swagger Docs available at:  http://localhost:${PORT}/docs`);
+    if (process.env.NODE_ENV !== "production" || process.env.ENABLE_SWAGGER === "true") {
+      console.log(`📘 Swagger Docs available at:  http://localhost:${PORT}/docs`);
+    }
     console.log(`💬 Socket.io live on: ws://localhost:${PORT}`);
-    console.log(`📦 CSV Worker is running every 5 seconds`);
     console.log(`===========================================`);
   });
 
   // -------------------------------------------------
   // 🧹 Graceful Shutdown (Docker / PM2 / cPanel safe)
   // -------------------------------------------------
+  let isShuttingDown = false;
   const shutdown = () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
     console.log("🔻 Received shutdown signal, cleaning up...");
+
+    const forceTimer = setTimeout(() => {
+      console.error("⚠️ Graceful shutdown timed out, forcing exit.");
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
 
     // Close WebSocket server
     io.close(() => console.log("💬 Socket server closed."));
 
-    // Close HTTP server
-    server.close(() => {
+    // Close HTTP server and Prisma pool
+    server.close(async () => {
       console.log("🛑 HTTP server closed.");
-      process.exit(0);
+      try {
+        await prisma.$disconnect();
+      } finally {
+        clearTimeout(forceTimer);
+        process.exit(0);
+      }
     });
   };
 

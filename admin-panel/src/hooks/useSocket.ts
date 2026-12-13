@@ -1,22 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { dashboardKeys } from './useDashboard';
 import { DashboardStats } from '@/types';
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-// Singleton socket instance to prevent duplicate connections in development (React StrictMode)
+// Singleton socket instance + single shared listener registration
 let globalSocket: Socket | null = null;
 let globalSocketToken: string | null = null;
 let connectionCount = 0;
+let listenersAttached = false;
+let activeQueryClient: QueryClient | null = null;
+const connectionSubscribers = new Set<(connected: boolean) => void>();
+
+function attachGlobalListeners(socket: Socket) {
+    if (listenersAttached) return;
+    listenersAttached = true;
+
+    socket.on('connect', () => {
+        connectionSubscribers.forEach((cb) => cb(true));
+    });
+
+    socket.on('disconnect', () => {
+        connectionSubscribers.forEach((cb) => cb(false));
+    });
+
+    socket.on('dashboard-stats', (data: DashboardStats) => {
+        activeQueryClient?.setQueryData(dashboardKeys.stats(), data);
+    });
+
+    socket.on('invalidate', (data: { keys: string[] }) => {
+        if (data.keys && Array.isArray(data.keys)) {
+            activeQueryClient?.invalidateQueries({ queryKey: data.keys });
+        }
+    });
+
+    socket.on('connect_error', (error: Error) => {
+        if (error.message !== 'Unauthorized') {
+            console.error('Socket error:', error.message);
+        }
+        connectionSubscribers.forEach((cb) => cb(false));
+    });
+}
 
 export function useSocket() {
     const [isConnected, setIsConnected] = useState(false);
     const socketRef = useRef<Socket | null>(null);
     const queryClient = useQueryClient();
-    const queryClientRef = useRef(queryClient);
-    queryClientRef.current = queryClient;
+    activeQueryClient = queryClient;
 
     useEffect(() => {
         const token = typeof window !== 'undefined' ? sessionStorage.getItem('token') : null;
@@ -26,12 +58,14 @@ export function useSocket() {
         }
 
         connectionCount++;
+        connectionSubscribers.add(setIsConnected);
 
         // Recreate socket when auth token changed.
         if (globalSocket && globalSocketToken !== token) {
             globalSocket.disconnect();
             globalSocket = null;
             globalSocketToken = null;
+            listenersAttached = false;
         }
 
         if (!globalSocket) {
@@ -48,37 +82,7 @@ export function useSocket() {
 
         const socket = globalSocket;
         socketRef.current = socket;
-
-        const handleConnect = () => {
-            setIsConnected(true);
-        };
-
-        const handleDisconnect = () => {
-            setIsConnected(false);
-        };
-
-        const handleDashboardStats = (data: DashboardStats) => {
-            queryClientRef.current.setQueryData(dashboardKeys.stats(), data);
-        };
-
-        const handleInvalidate = (data: { keys: string[] }) => {
-            if (data.keys && Array.isArray(data.keys)) {
-                queryClientRef.current.invalidateQueries({ queryKey: data.keys });
-            }
-        };
-
-        const handleError = (error: Error) => {
-            if (error.message !== 'Unauthorized') {
-                console.error('Socket error:', error.message);
-            }
-            setIsConnected(false);
-        };
-
-        socket.on('connect', handleConnect);
-        socket.on('disconnect', handleDisconnect);
-        socket.on('dashboard-stats', handleDashboardStats);
-        socket.on('invalidate', handleInvalidate);
-        socket.on('connect_error', handleError);
+        attachGlobalListeners(socket);
 
         if (socket.connected) {
             setIsConnected(true);
@@ -86,17 +90,13 @@ export function useSocket() {
 
         return () => {
             connectionCount--;
-
-            socket.off('connect', handleConnect);
-            socket.off('disconnect', handleDisconnect);
-            socket.off('dashboard-stats', handleDashboardStats);
-            socket.off('invalidate', handleInvalidate);
-            socket.off('connect_error', handleError);
+            connectionSubscribers.delete(setIsConnected);
 
             if (connectionCount === 0) {
                 socket.disconnect();
                 globalSocket = null;
                 globalSocketToken = null;
+                listenersAttached = false;
             }
         };
     }, []);

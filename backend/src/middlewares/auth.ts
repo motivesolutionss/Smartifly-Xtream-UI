@@ -13,6 +13,10 @@ interface AccessTokenPayload {
   exp?: number;
 }
 
+const AUTH_CACHE_TTL_MS = 10_000;
+const AUTH_CACHE_MAX = 2_000;
+const authUserCache = new Map<number, { user: { id: number; role: UserRole; isActive: boolean }; expiresAt: number }>();
+
 function sendError(res: Response, status: number, message: string) {
   return res.status(status).json({ success: false, message });
 }
@@ -28,13 +32,25 @@ export function authMiddleware() {
     try {
       const payload = jwt.verify(token, env.jwtAccessSecret) as AccessTokenPayload;
       const userId = typeof payload.sub === 'string' ? parseInt(payload.sub, 10) : payload.sub;
+      const now = Date.now();
+      const cached = authUserCache.get(userId);
+      let user = cached && cached.expiresAt > now ? cached.user : null;
 
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, role: true, isActive: true }
-      });
+      if (!user) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { id: true, role: true, isActive: true }
+        });
+        if (!dbUser) return sendError(res, 401, 'User inactive or not found');
+        user = dbUser;
+        if (authUserCache.size >= AUTH_CACHE_MAX) {
+          const oldestKey = authUserCache.keys().next().value;
+          if (oldestKey !== undefined) authUserCache.delete(oldestKey);
+        }
+        authUserCache.set(userId, { user, expiresAt: now + AUTH_CACHE_TTL_MS });
+      }
 
-      if (!user || !user.isActive) return sendError(res, 401, 'User inactive or not found');
+      if (!user.isActive) return sendError(res, 401, 'User inactive or not found');
 
       req.user = { id: user.id, role: user.role };
       return next();

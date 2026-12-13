@@ -4,6 +4,7 @@ import { useState } from 'react';
 import AdminLayout from '@/components/layout/AdminLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
+    Button,
     Card,
     Badge,
     EmptyState,
@@ -22,8 +23,14 @@ const statusConfig = {
     CANCELLED: { color: 'gray', icon: XCircle },
 };
 
+const PAGE_SIZE = 25;
+
 export default function HistoryPage() {
     const { data: history = [], isLoading } = useNotificationHistory();
+    const [page, setPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(history.length / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+    const pagedHistory = history.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
     return (
         <AdminLayout>
@@ -59,7 +66,7 @@ export default function HistoryPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[var(--border)]">
-                                    {history.map((n: any) => {
+                                    {pagedHistory.map((n: any) => {
                                         const StatusIcon = statusConfig[n.status as keyof typeof statusConfig]?.icon || Clock;
                                         const statusColor = statusConfig[n.status as keyof typeof statusConfig]?.color || 'gray';
 
@@ -116,6 +123,31 @@ export default function HistoryPage() {
                                 </tbody>
                             </table>
                         </div>
+                        {totalPages > 1 && (
+                            <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--border)] text-sm text-[var(--text-secondary)]">
+                                <span>
+                                    Page {safePage} of {totalPages} ({history.length} total)
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={safePage <= 1}
+                                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                    >
+                                        Previous
+                                    </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={safePage >= totalPages}
+                                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
                     </Card>
                 )}
             </div>

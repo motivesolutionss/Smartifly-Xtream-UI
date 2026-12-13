@@ -100,23 +100,29 @@ export function useUpdateTicketStatus() {
             return response.data;
         },
         onMutate: async ({ id, status }) => {
-            // Cancel any outgoing refetches
             await queryClient.cancelQueries({ queryKey: ticketKeys.lists() });
 
-            // Snapshot the previous value
-            const previousTickets = queryClient.getQueryData(ticketKeys.lists());
-
-            // Optimistically update to the new value
-            queryClient.setQueryData(ticketKeys.lists(), (old: Ticket[] = []) => {
-                return old.map((t) => (t.id === id ? { ...t, status } : t));
+            const previousEntries = queryClient.getQueriesData<{ data?: Ticket[] }>({
+                queryKey: ticketKeys.lists(),
             });
 
-            // Return a context object with the snapshotted value
-            return { previousTickets };
+            queryClient.setQueriesData<{ data?: Ticket[] }>(
+                { queryKey: ticketKeys.lists() },
+                (old) => {
+                    if (!old || !Array.isArray(old.data)) return old;
+                    return {
+                        ...old,
+                        data: old.data.map((t) => (t.id === id ? { ...t, status } : t)),
+                    };
+                }
+            );
+
+            return { previousEntries };
         },
-        onError: (err, newTodo, context) => {
-            // If the mutation fails, use the context returned from onMutate to roll back
-            queryClient.setQueryData(ticketKeys.lists(), context?.previousTickets);
+        onError: (_err, _vars, context) => {
+            context?.previousEntries?.forEach(([key, data]) => {
+                queryClient.setQueryData(key, data);
+            });
         },
         onSettled: () => {
             // Always refetch after error or success:

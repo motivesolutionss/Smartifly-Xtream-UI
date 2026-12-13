@@ -3,9 +3,6 @@ import type { Config } from "tailwindcss";
 export default {
   darkMode: ["class"],
   content: [
-    "./pages/**/*.{ts,tsx}",
-    "./components/**/*.{ts,tsx}",
-    "./app/**/*.{ts,tsx}",
     "./src/**/*.{ts,tsx}",
   ],
   prefix: "",
@@ -30,8 +27,8 @@ export default {
     extend: {
       /* Font Families */
       fontFamily: {
-        heading: ["Outfit", "sans-serif"],
-        body: ["Inter", "sans-serif"],
+        heading: ["var(--font-outfit)", "Outfit", "sans-serif"],
+        body: ["var(--font-inter)", "Inter", "sans-serif"],
       },
 
       /* Color System - OTT Professional */

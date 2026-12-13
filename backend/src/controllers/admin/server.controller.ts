@@ -55,6 +55,7 @@ async function checkPortalHealth(url: string): Promise<{ healthStatus: HealthSta
   try {
     const response = await fetch(url, { method: 'GET', signal: controller.signal });
     const latency = Date.now() - started;
+    await response.body?.cancel().catch(() => undefined);
     if (response.ok) return { healthStatus: latency > 1200 ? 'UNSTABLE' : 'ONLINE', latency };
     return { healthStatus: 'UNSTABLE', latency };
   } catch {

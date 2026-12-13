@@ -18,14 +18,16 @@ router.get('/dashboard', async (req, res) => {
   try {
     const userId = req.user!.id;
 
-    const [deviceCount, activeLicenses, licenses] = await Promise.all([
+    const [deviceCount, activeLicenses, totalLicenses, recentLicenses] = await Promise.all([
       prisma.deviceUser.count({ where: { userId, deletedAt: null } }),
       prisma.license.count({
         where: { userId, status: 'ACTIVE', deletedAt: null },
       }),
+      prisma.license.count({ where: { userId, deletedAt: null } }),
       prisma.license.findMany({
         where: { userId, deletedAt: null },
         orderBy: { createdAt: 'desc' },
+        take: 5,
       }),
     ]);
 
@@ -34,9 +36,9 @@ router.get('/dashboard', async (req, res) => {
       stats: {
         totalDevices: deviceCount,
         activeLicenses,
-        totalLicenses: licenses.length,
+        totalLicenses,
       },
-      recentLicenses: licenses.slice(0, 5),
+      recentLicenses,
     });
   } catch (err) {
     console.error('[UserDashboard] Error:', err);

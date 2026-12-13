@@ -5,11 +5,13 @@ import AdminLayout from '@/components/layout/AdminLayout';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge, Button, Card, Input, Select, Table, TableBody, TableCell, TableHead, TableRow } from '@/components/ui';
 import { useActivateUser, useSuspendUser, useUserStats, useUsers } from '@/hooks';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function UsersPage() {
     const [search, setSearch] = useState('');
+    const debouncedSearch = useDebouncedValue(search, 300);
     const [status, setStatus] = useState<'active' | 'suspended' | ''>('');
     const [page, setPage] = useState(1);
     const [limit, setLimit] = useState(10);
@@ -17,7 +19,7 @@ export default function UsersPage() {
     const { data: usersResponse, isLoading } = useUsers({
         page,
         limit,
-        search: search || undefined,
+        search: debouncedSearch || undefined,
         status,
     });
     const { data: stats } = useUserStats();

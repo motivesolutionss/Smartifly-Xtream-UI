@@ -1,89 +1,28 @@
 "use client";
 
-import { motion, useSpring, useMotionValue } from "framer-motion";
-import { useEffect } from "react";
+import { motion } from "framer-motion";
 import { usePerformanceMode } from "@/hooks/usePerformanceMode";
 
 export function GlobalBackground() {
     const { reduceMotion } = usePerformanceMode();
 
-    // Parallax values
-    const mouseX = useMotionValue(0);
-    const mouseY = useMotionValue(0);
-
-    // Smooth spring physics for the background movement
-    const springX = useSpring(mouseX, { stiffness: 20, damping: 30 });
-    const springY = useSpring(mouseY, { stiffness: 20, damping: 30 });
-
-    useEffect(() => {
-        if (reduceMotion) return;
-
-        let rafId: number | null = null;
-
-        const handleMouseMove = (e: MouseEvent) => {
-            if (rafId !== null) return;
-            rafId = window.requestAnimationFrame(() => {
-                const { clientX, clientY } = e;
-                const { innerWidth, innerHeight } = window;
-                // Subtle shift: 20px range
-                mouseX.set((clientX / innerWidth - 0.5) * 20);
-                mouseY.set((clientY / innerHeight - 0.5) * 20);
-                rafId = null;
-            });
-        };
-        window.addEventListener("mousemove", handleMouseMove, { passive: true });
-        return () => {
-            window.removeEventListener("mousemove", handleMouseMove);
-            if (rafId !== null) {
-                window.cancelAnimationFrame(rafId);
-            }
-        };
-    }, [mouseX, mouseY, reduceMotion]);
-
     return (
         <div
             className="fixed inset-0 z-[-1] overflow-hidden bg-background"
             style={{
-                // MASKING: Fades in after navbar (80px) and fades out at bottom
-                // This prevents the video from bleeding into nav/footer if they are transparent
                 maskImage: 'linear-gradient(to bottom, transparent 0px, black 80px, black calc(100% - 150px), transparent 100%)',
                 WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, black 80px, black calc(100% - 150px), transparent 100%)',
             }}
         >
-            {/* 1. The Video with Parallax */}
-            <motion.div
-                style={reduceMotion ? undefined : { x: springX, y: springY, scale: 1.05 }}
-                className="absolute inset-0 w-full h-full"
-            >
-                {reduceMotion ? (
-                    <div className="h-full w-full bg-[radial-gradient(circle_at_30%_20%,rgba(124,58,237,0.18),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(6,182,212,0.14),transparent_40%),linear-gradient(180deg,rgba(2,6,23,0.9),rgba(2,6,23,1))]" />
-                ) : (
-                    <video
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        preload="auto"
-                        className="h-full w-full object-cover opacity-25 saturate-[0.7] contrast-[1.1]"
-                    >
-                        <source src="/vid.webm" type="video/webm" />
-                        <source src="/vid.mp4" type="video/mp4" />
-                    </video>
-                )}
-            </motion.div>
+            {/* Atmospheric Gradient Base (hero video lives only in Hero.tsx on /) */}
+            <div className="h-full w-full bg-[radial-gradient(circle_at_30%_20%,rgba(124,58,237,0.16),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(6,182,212,0.12),transparent_40%),linear-gradient(180deg,rgba(2,6,23,0.9),rgba(2,6,23,1))]" />
 
-            {/* 2. Cinematic Overlays */}
+            {/* Cinematic Overlays */}
             <div className="absolute inset-0 pointer-events-none">
-                {/* Film Grain / Noise Overlay */}
-                <div className="absolute inset-0 opacity-[0.03] mix-blend-overlay bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
-
-                {/* Global Deep Tint */}
                 <div className="absolute inset-0 bg-background/20" />
-
-                {/* Vignette: Deep focus */}
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,hsl(var(--background))_100%)]" />
 
-                {/* 3. The "Pretty" Grid: Dot Matrix Pattern */}
+                {/* Dot Matrix Pattern */}
                 <div
                     className="absolute inset-0 opacity-[0.15]"
                     style={{
@@ -103,11 +42,11 @@ export function GlobalBackground() {
                 )}
             </div>
 
-            {/* 4. Brand Glows (On Top of video, behind content) */}
-            <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-primary/10 blur-[140px] rounded-full mix-blend-screen animate-pulse" />
+            {/* Brand Glows */}
+            <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-primary/10 blur-[140px] rounded-full mix-blend-screen" />
             <div className="absolute bottom-[10%] right-[-5%] w-[40%] h-[40%] bg-accent/5 blur-[100px] rounded-full mix-blend-overlay" />
 
-            {/* Bottom Blending Gradient (Extra safety for footer) */}
+            {/* Bottom Blending Gradient */}
             <div className="absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-background to-transparent z-10" />
         </div>
     );

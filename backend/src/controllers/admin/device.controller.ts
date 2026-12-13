@@ -15,17 +15,19 @@ export const AdminDeviceController = {
       const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 20)));
       const skip = (page - 1) * limit;
 
+      const where = { deletedAt: null };
       const [items, total] = await Promise.all([
         prisma.deviceUser.findMany({
+          where,
           skip,
           take: limit,
           orderBy: { lastSeenAt: 'desc' },
           include: { 
             user: { select: { name: true, email: true } },
-            licenses: { select: { key: true, status: true, expiresAt: true } }
+            licenses: { where: { deletedAt: null }, select: { key: true, status: true, expiresAt: true } }
           }
         }),
-        prisma.deviceUser.count()
+        prisma.deviceUser.count({ where })
       ]);
 
       return res.json({ success: true, items, total, page, limit, pages: Math.ceil(total / limit) });
@@ -105,7 +107,7 @@ export const AdminDeviceController = {
    */
   async getStats(_req: Request, res: Response) {
     try {
-      const stats = await prisma.deviceUser.count();
+      const stats = await prisma.deviceUser.count({ where: { deletedAt: null } });
       return res.json({ success: true, totalDevices: stats });
     } catch {
       return res.status(500).json({ success: false });
