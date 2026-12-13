@@ -19,7 +19,7 @@ services:
 
   backend:
     build:
-      context: ./smartifly-xtreamui-backend
+      context: ./backend
       dockerfile: Dockerfile
     container_name: xtream-api
     restart: unless-stopped
