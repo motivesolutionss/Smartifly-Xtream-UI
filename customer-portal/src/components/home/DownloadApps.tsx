@@ -1,9 +1,11 @@
 "use client";
 
 import { motion, useInView } from "framer-motion";
-import { Tv, Smartphone, Download } from "lucide-react";
+import { Tv, Smartphone, Download, ArrowRight } from "lucide-react";
 import { useRef } from "react";
 import { usePerformanceMode } from "@/hooks/usePerformanceMode";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 const apps = [
     {
@@ -14,7 +16,7 @@ const apps = [
         badgeColor: "bg-violet-500/20 text-violet-400 border-violet-500/30",
         iconColor: "from-violet-500 to-purple-600",
         borderColor: "border-violet-500/50",
-        downloadUrl: "https://github.com/motivesolutionss/Smartifly-Xtream-UI/releases/download/v1.0.0/smartiflyapp.apk", // Placeholder: replace with actual URL or path when ready
+        downloadUrl: "https://github.com/motivesolutionss/Smartifly-Xtream-UI/releases/download/v1.0.0/app-release.apk",
         downloadLabel: "Download TV APK",
     },
     {
@@ -25,7 +27,7 @@ const apps = [
         badgeColor: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
         iconColor: "from-cyan-500 to-blue-600",
         borderColor: "border-cyan-500/50",
-        downloadUrl: "https://github.com/motivesolutionss/Smartifly-Xtream-UI/releases/download/v1.0.0/smartiflyapp.apk", // Placeholder: replace with actual URL or path when ready
+        downloadUrl: "https://github.com/motivesolutionss/Smartifly-Xtream-UI/releases/download/MobileV2.0.0/smartiflymobileapp.apk",
         downloadLabel: "Download Mobile APK",
     },
 ];
@@ -158,6 +160,21 @@ export function DownloadApps() {
                             </motion.div>
                         );
                     })}
+                </motion.div>
+
+                {/* View All Platforms Button */}
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={isInView ? { opacity: 1, y: 0 } : {}}
+                    transition={{ duration: 0.6, delay: 0.3 }}
+                    className="text-center mt-12"
+                >
+                    <Link href="/downloads">
+                        <Button variant="outline" size="lg" className="rounded-full group">
+                            View Setup Guides & All Devices
+                            <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                        </Button>
+                    </Link>
                 </motion.div>
             </div>
         </section>

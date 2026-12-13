@@ -1,7 +1,7 @@
 services:
   mysql:
     image: mysql:8.0
-    container_name: xtream-db
+    container_name: sxui-db
     restart: unless-stopped
     command:
       - --innodb-buffer-pool-size=128M
@@ -11,7 +11,7 @@ services:
     env_file:
       - ./.env.vps
     volumes:
-      - xtream_db_data:/var/lib/mysql
+      - sxui_db_data:/var/lib/mysql
     mem_limit: 512m
     pids_limit: 256
     networks:
@@ -28,7 +28,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: xtream-api
+    container_name: sxui-api
     restart: unless-stopped
     env_file:
       - ./.env.vps
@@ -37,20 +37,23 @@ services:
       - VIRTUAL_PORT=5000
       - LETSENCRYPT_HOST=api.smartifly.co
       - LETSENCRYPT_EMAIL=adnankhawar005@gmail.com
+      - HTTPS_METHOD=noredirect
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=512
       - PRISMA_CONNECTION_LIMIT=10
     expose:
       - "5000"
+    ports:
+      - "127.0.0.1:5020:5000"
     read_only: true
     tmpfs:
       - /tmp
     networks:
       - nginx-proxy
     volumes:
-      - xtream_uploads:/app/uploads
-      - xtream_backups:/app/backups
-      - xtream_data:/app/data
+      - sxui_uploads:/app/uploads
+      - sxui_backups:/app/backups
+      - sxui_data:/app/data
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -61,7 +64,7 @@ services:
       mysql:
         condition: service_healthy
     healthcheck:
-      test: [ "CMD", "wget", "-qO-", "http://localhost:5000/health" ]
+      test: [ "CMD", "wget", "-qO-", "http://127.0.0.1:5000/health" ]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -73,18 +76,21 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.smartifly.co}
-    container_name: xtream-admin
+    container_name: sxui-admin
     restart: unless-stopped
     expose:
       - "3000"
+    ports:
+      - "127.0.0.1:3020:3000"
     read_only: true
     tmpfs:
       - /tmp
     environment:
-      - VIRTUAL_HOST=admin.xtreamui.duckdns.org
+      - VIRTUAL_HOST=admin.smartifly.co
       - VIRTUAL_PORT=3000
-      - LETSENCRYPT_HOST=admin.xtreamui.duckdns.org
+      - LETSENCRYPT_HOST=admin.smartifly.co
       - LETSENCRYPT_EMAIL=adnankhawar005@gmail.com
+      - HTTPS_METHOD=noredirect
       - HOSTNAME=0.0.0.0
       - PORT=3000
       - NODE_OPTIONS=--max-old-space-size=384
@@ -112,18 +118,21 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.smartifly.co}
-    container_name: xtream-portal
+    container_name: sxui-portal
     restart: unless-stopped
     expose:
       - "3000"
+    ports:
+      - "127.0.0.1:3021:3000"
     read_only: true
     tmpfs:
       - /tmp
     environment:
-      - VIRTUAL_HOST=xtreamui.duckdns.org
+      - VIRTUAL_HOST=smartifly.co
       - VIRTUAL_PORT=3000
-      - LETSENCRYPT_HOST=xtreamui.duckdns.org
+      - LETSENCRYPT_HOST=smartifly.co
       - LETSENCRYPT_EMAIL=adnankhawar005@gmail.com
+      - HTTPS_METHOD=noredirect
       - HOSTNAME=0.0.0.0
       - PORT=3000
       - NODE_OPTIONS=--max-old-space-size=384
@@ -150,7 +159,7 @@ networks:
     external: true
 
 volumes:
-  xtream_db_data:
-  xtream_uploads:
-  xtream_backups:
-  xtream_data:
+  sxui_db_data:
+  sxui_uploads:
+  sxui_backups:
+  sxui_data:
