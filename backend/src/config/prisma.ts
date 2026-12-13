@@ -1,17 +1,36 @@
 // src/config/prisma.ts
-import { PrismaClient } from "../../prisma/generated/client";
+import fs from "fs";
+import path from "path";
+import type { PrismaClient as PrismaClientType } from "../../prisma/generated/client";
+
+function resolvePrismaClientPath(): string {
+  const candidates = [
+    path.join(process.cwd(), "prisma/generated/client"),
+    path.resolve(__dirname, "../../../prisma/generated/client"),
+    path.resolve(__dirname, "../../prisma/generated/client"),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return candidates[0];
+}
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { PrismaClient } = require(resolvePrismaClientPath()) as {
+  PrismaClient: new (...args: ConstructorParameters<typeof PrismaClientType>) => PrismaClientType;
+};
 
 const globalForPrisma = globalThis as unknown as {
-  prisma?: PrismaClient;
+  prisma?: PrismaClientType;
 };
 
 function buildDatasourceUrl(): string | undefined {
   const raw = process.env.DATABASE_URL;
   if (!raw) return undefined;
-  if (raw.includes('connection_limit=')) return raw;
-  const separator = raw.includes('?') ? '&' : '?';
-  const limit = process.env.PRISMA_CONNECTION_LIMIT || '10';
-  const timeout = process.env.PRISMA_POOL_TIMEOUT || '10';
+  if (raw.includes("connection_limit=")) return raw;
+  const separator = raw.includes("?") ? "&" : "?";
+  const limit = process.env.PRISMA_CONNECTION_LIMIT || "10";
+  const timeout = process.env.PRISMA_POOL_TIMEOUT || "10";
   return `${raw}${separator}connection_limit=${limit}&pool_timeout=${timeout}`;
 }
 
